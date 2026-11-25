@@ -1,8 +1,6 @@
 # Dompetara
 
-Dompetara helps you keep track of your money across bank accounts, cash, and e-wallets. Record income and spending, move money between wallets, and see where your money goes.
-
-[Open Dompetara](https://personal-ledger-inky-alpha.vercel.app)
+[Dompetara](https://www.dompetara.my.id) helps you keep track of your money across bank accounts, cash, and e-wallets. Record income and spending, move money between wallets, and see where your money goes.
 
 ## Getting started
 
