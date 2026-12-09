@@ -13,6 +13,9 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: [...new Set([...networkHosts, ...appHosts])],
+  experimental: {
+    agentUpgrade: "security",
+  },
 };
 
 export default createNextIntlPlugin("./src/lib/i18n/request.ts")(nextConfig);
