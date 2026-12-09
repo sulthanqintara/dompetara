@@ -175,6 +175,20 @@ pnpm build
 
 Tests cover exact money and exchange-rate parsing, conversion rounding, all currency directions, provider validation, cache expiry and 200/304/error paths, corrections, linked source/destination fees, transfer edits/deletion, category history, and invalid wallet references. A live Google sign-in and persistence check requires working OAuth credentials and a reachable database synchronized with the current schema.
 
+The offline suite also covers editor defaults, wallet/currency selection, saved/manual/received conversion modes, validated save payloads, timestamp preservation, and SQL write planning. Recording-writer tests check user scoping and delete/archive/transfer/import ordering without a database connection.
+
+Run the coverage-aware Fallow audit with:
+
+```sh
+pnpm audit:code-health
+```
+
+This runs `pnpm test:coverage` before `fallow audit`. Coverage combines the offline suite with real Chromium editor interactions in both languages at four viewport sizes. V8 execution data is mapped back to TypeScript/TSX through source maps and merged into the standard Istanbul report at `coverage/fallow/coverage-final.json`. `.fallowrc.json` points Fallow at that report and declares the browser fixture's actual bundle entry point. Thresholds and finding visibility stay unchanged.
+
+Install Chromium once with `pnpm exec playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing executable. `pnpm test:editor:browser` runs just the isolated editor flows; `pnpm test:coverage` regenerates coverage without running Fallow. The browser fixture uses real components, domain mutations and image preparation, with synthetic rate/receipt responses and simple fixture styles. It needs no app server, database or provider credentials; full app layout and live integration remain covered by the separate browser/API commands below.
+
+Regenerate coverage after source changes before using the Fallow dashboard. Generated reports are already ignored by Git, and ESLint skips that output directory. A coverage run removes the previous published report first, publishes a replacement only after every test succeeds, and cleans its successful temporary run. Fallow retains estimates for code the tests did not observe and exits 1 when the audit fails. Compare branching/nesting metrics separately from coverage-risk counts, since extracting functions can increase estimated findings despite making each function simpler.
+
 `pnpm test:db` uses `.env` to check the live database connection, the current session schema, privacy guards, table permissions, and server reads/writes. Its sample records are rolled back.
 
 The layout starts with phones and adds tablet/desktop layouts using `min-width` media queries. `AGENTS.md` makes mobile-first design a rule for future features.
@@ -256,3 +270,15 @@ Run `pnpm test:account-deletion` against a local app (`LEDGER_TEST_URL`, default
 The shared Dialog, AlertDialog, and Sheet roots register an open modal with a history coordinator. Opening adds a same-URL entry while preserving Next.js router state. Back asks the topmost root to close through its Base UI imperative action; existing controlled close handlers can reject dismissal while a save is pending. Closing through X, Cancel, Escape, Save, or unmount drains the temporary entries, including nested stacks. Non-modal dialogs do not register. Forward does not reopen a dismissed modal.
 
 Run `pnpm test:modal-history` for isolated browser history regression checks (no database needed). With the local app running and the same database/auth configuration in `.env`, run `pnpm test:modal-back:browser` for the real editor, nested delete confirmation, filters, focus restoration, and ordinary navigation in English and Indonesian at phone, tablet, desktop, and short viewport sizes. This test creates and deletes a temporary account and ledger. Set `LEDGER_TEST_URL` for another local port, use a matching `BETTER_AUTH_URL` on the server, and optionally set `MODAL_SCREENSHOTS` to capture the rendered dialogs.
+
+### Ledger workspace state
+
+`ledger-store.ts` creates a Zustand vanilla store for each account/layout. `LedgerProvider` creates it once beneath the account-keyed `LedgerQueryProvider`; `LedgerStoreContext` carries only that stable instance. Components use `useLedgerStore(state => state.field)` for narrow subscriptions. Do not introduce a module-level ledger store or browser persistence: workspace/editor data must remain isolated across server requests and accounts.
+
+Zustand owns workspace UI state, ledger metadata, save/reload actions, and shared pending/conflict/error/notice state. TanStack Query retains transaction/report query caching; confirmed saves patch those caches and reloads invalidate them. The store uses the current version for writes and preserves editor-related entries during saves/reloads. Initial snapshots use the server timezone/month; the provider reconciles the browser timezone after hydration without overriding an explicitly selected period.
+
+Report and transaction pages share `useLedgerView`, a shallow selector for ledger data, period, currency, and timezone. Unrelated visibility changes do not rerender these subscribers. Fallow registers browser fixture roots explicitly because their esbuild entry points are supplied dynamically. `pnpm test:coverage` includes editor, store and ledger-view browser execution with source maps alongside the offline tests.
+
+`pnpm test:ledger-views:browser` exercises real ledger shell, transaction/report pages, editor dispatch, error/reload UI, and sign-out controls in English and Indonesian at phone and desktop widths. It verifies filter cache reuse, Back/Forward, mobile sheet submission, chip removal, empty results, failed queries and conflict recovery. Router and HTTP boundaries are synthetic; no live auth, database, or receipt provider is accessed. This suite also contributes source-mapped Chromium coverage to `pnpm test:coverage`. Its esbuild router/link substitutes are explicit Fallow entry points because alias strings do not create static import edges.
+
+`pnpm test` includes store behavior tests. Run `pnpm test:ledger-store:browser` for hydration, selector render isolation, simultaneous workspace isolation, and account reset checks. `pnpm test:editor:browser` covers the editor/receipt flows in both languages and multiple viewport sizes with synthetic API boundaries.
